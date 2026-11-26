@@ -7,6 +7,15 @@
 # baixo estiverem saudáveis.
 #
 # (Não usamos a chave "version:" — ela é obsoleta no Docker Compose moderno.)
+#
+# LIMITE DE MEMÓRIA (mem_limit) EM CADA SERVIÇO — por quê?
+# O Dockerfile usa -XX:MaxRAMPercentage=75: a JVM reserva até 75% da memória que
+# ELA ENXERGA para o heap. Sem limite no container, cada JVM enxerga a MÁQUINA
+# INTEIRA e calcula 75% dela — 4 JVMs juntas podem pedir 3x a RAM que existe.
+# Com mem_limit, a JVM enxerga só o limite do container (UseContainerSupport) e
+# os 4 serviços cabem juntos na máquina pequena do GitHub Codespaces.
+# VALORES PROVISÓRIOS: 512m por serviço (heap de até ~384m). Devem ser ajustados
+# depois de medir o consumo real com `docker stats --no-stream` no codespace.
 
 services:
 
@@ -22,6 +31,7 @@ services:
         PORTA: "8080"
     ports:
       - "8080:8080"                 # porta_host:porta_container (acesso pelo host)
+    mem_limit: 512m               # provisório: ver o comentário no topo
     # HEALTHCHECK por PORTA ABERTA: o Spring Boot só abre a porta quando a aplicação
     # está realmente pronta, então "porta aceitando conexão" = "saudável". Não usamos
     # /actuator/health de propósito (os serviços de baixo não têm Actuator e, no BFF,
@@ -45,6 +55,7 @@ services:
         PORTA: "8081"
     ports:
       - "8081:8081"
+    mem_limit: 512m               # provisório: ver o comentário no topo
     healthcheck:
       test: ["CMD-SHELL", "bash -c '</dev/tcp/127.0.0.1/8081'"]
       interval: 10s
@@ -64,6 +75,7 @@ services:
         PORTA: "8082"
     ports:
       - "8082:8082"
+    mem_limit: 512m               # provisório: ver o comentário no topo
     healthcheck:
       test: ["CMD-SHELL", "bash -c '</dev/tcp/127.0.0.1/8082'"]
       interval: 10s
@@ -83,6 +95,7 @@ services:
         PORTA: "8083"
     ports:
       - "8083:8083"                 # o frontend (npm run dev) fala com localhost:8083
+    mem_limit: 512m               # provisório: ver o comentário no topo
     # Aqui está a mágica das URLs: dentro da rede do Compose, o BFF acha os serviços
     # pelo NOME (servico-saldo, etc.), não por localhost. Estas variáveis sobrescrevem
     # os padrões do application.yml (relaxed binding: SERVICOS_SALDO -> servicos.saldo).
