@@ -1,0 +1,39 @@
+// =============================================================================
+// wrangler.jsonc — configuração do Worker da Cloudflare (demo no ar)
+// =============================================================================
+// O Wrangler é a ferramenta de linha de comando da Cloudflare. Este arquivo diz
+// a ele: qual é o script do Worker, onde estão os arquivos do frontend e quais
+// caminhos o Worker intercepta antes de servir arquivo estático.
+// Publicar: `npm run deploy` (faz o build do Vite e roda `wrangler deploy`).
+// =============================================================================
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+
+  // Nome do Worker. Vira o endereço público: resilience-bff.<sua-conta>.workers.dev
+  // Sem "itau" no nome de propósito: o endereço não deve parecer site oficial do banco.
+  "name": "resilience-bff",
+  "main": "worker/index.js",
+  "compatibility_date": "2026-11-01",
+
+  "assets": {
+    // Saída do `vite build`.
+    "directory": "./dist",
+    // Nome pelo qual o Worker acessa os arquivos (env.ASSETS no worker/index.js).
+    "binding": "ASSETS",
+    // SPA: um caminho que não é arquivo (ex.: /resiliencia) devolve o index.html,
+    // e o React Router resolve a rota no navegador. Sem isso, recarregar a
+    // página Resiliência daria 404.
+    "not_found_handling": "single-page-application",
+    // O Worker só roda ANTES dos arquivos nestes caminhos (a API). Todo o resto
+    // é servido direto como arquivo estático, sem gastar execução do Worker.
+    // Mesma lista do proxy do vite.config.js e da função ehRotaDaApi().
+    "run_worker_first": ["/dashboard", "/resiliencia/circuitos", "/resiliencia/falha/*"]
+  },
+
+  // Endereço do BFF. O valor daqui vale para o `wrangler dev` local (compose
+  // rodando no próprio computador). No ar, ele é trocado pelo endereço público
+  // da porta 8083 do codespace, no painel da Cloudflare ou no deploy (ver README).
+  "vars": {
+    "BACKEND_URL": "http://localhost:8083"
+  }
+}

@@ -23,3 +23,6 @@ frontend/dist/
 
 # Configurações locais de ferramentas de desenvolvimento
 .claude/
+
+# Wrangler (Worker da Cloudflare): cache e estado local do `wrangler dev`
+.wrangler/
