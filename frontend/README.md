@@ -20,7 +20,7 @@ backend falha — com o **Circuit Breaker** como protagonista.
 
 ## Pré-requisitos
 
-- **Node.js 20.19+ ou 22.12+** (requisito do Vite 8) e npm
+- **Node.js 22.12+** e npm (o Vite 8 aceita 20.19+, mas o Wrangler, usado no Worker, exige 22.12+)
 - O **BFF** rodando em `http://localhost:8083`. Em modo dev o Vite faz proxy das
   chamadas de API para ele (veja `vite.config.js`). Sem o BFF no ar, as telas abrem,
   mas os dados vêm vazios ou em estado de erro.
