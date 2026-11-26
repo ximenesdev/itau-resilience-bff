@@ -13,6 +13,12 @@ resiliência (**Circuit Breaker + Retry + Timeout**, via Resilience4j) num só l
 ![Vite](https://img.shields.io/badge/Vite-8-646CFF)
 ![License](https://img.shields.io/badge/License-MIT-yellow)
 
+[![Open in GitHub Codespaces](https://github.com/codespaces/badge.svg)](https://codespaces.new/ximenesdev/itau-resilience-bff)
+
+**Ver ao vivo:** `https://resilience-bff.<sua-conta>.workers.dev` *(link entra aqui depois do primeiro deploy)*.
+O backend liga sob demanda: se a tela disser "Demo desligada para economizar", é porque o
+codespace está parado. Veja [Como a demo fica no ar de graça](#-como-a-demo-fica-no-ar-de-graça).
+
 > **Aviso:** projeto **educacional/de portfólio**, **sem qualquer afiliação** com o
 > Itaú Unibanco S.A. A marca "Itaú" e o laranja são usados apenas como cenário visual
 > de estudo. Nenhum dado é real. Veja o [Disclaimer](#-disclaimer).
@@ -25,6 +31,7 @@ resiliência (**Circuit Breaker + Retry + Timeout**, via Resilience4j) num só l
 - [Stack](#-stack)
 - [Destaque técnico: o Retry que estava "morto"](#-destaque-técnico-o-retry-que-estava-morto)
 - [Quick start](#-quick-start)
+- [Como a demo fica no ar de graça](#-como-a-demo-fica-no-ar-de-graça)
 - [Endpoints do BFF](#-endpoints-do-bff)
 - [Estrutura do repositório](#-estrutura-do-repositório)
 - [Documentação](#-documentação)
@@ -134,7 +141,7 @@ refaz a chamada e que o CB registra só 1 falha por requisição.
 
 ### Pré-requisitos
 - **JDK 25** (o wrapper do Gradle cuida da versão do Gradle)
-- **Node.js 20.19+ ou 22.12+** e npm (para o frontend)
+- **Node.js 22.12+** e npm (para o frontend; o Vite aceita 20.19+, mas o Wrangler, usado no deploy, exige 22.12+)
 - **Docker** + **Docker Compose** (opcional — só para o caminho containerizado)
 
 ### Opção A — Docker (backend em containers)
@@ -165,15 +172,54 @@ cd frontend && npm install && npm run dev
 ```
 O app abre em `http://localhost:5173` e conversa com o BFF em `localhost:8083`.
 
+## ☁️ Como a demo fica no ar de graça
+
+Sem domínio próprio, sem cartão e sem servidor ligado 24 h:
+
+```mermaid
+flowchart LR
+    U["Navegador"] --> W["Cloudflare Worker<br/>resilience-bff.*.workers.dev"]
+    W -- "arquivos do React" --> A[("build do Vite")]
+    W -- "/dashboard · /resiliencia/*" --> C["GitHub Codespaces<br/>docker compose (BFF + 3 serviços)"]
+```
+
+- **Frontend sempre no ar:** um Worker da Cloudflare (plano grátis) serve o build do Vite
+  e repassa só as rotas da API para o backend. O navegador fala com uma origem só, então
+  o BFF não precisa liberar CORS.
+- **Backend sob demanda:** o mesmo `compose.yml` roda num GitHub Codespace. O
+  `.devcontainer/` sobe os 4 serviços sozinho a cada início, e o codespace para sozinho
+  depois de um tempo sem uso. A cota grátis da conta pessoal cobre a demo com folga.
+- **Sem tela quebrada:** com o codespace parado, o Worker responde `503 {"backend":"offline"}`
+  e o painel mostra "Demo desligada para economizar", tentando de novo a cada 15 s.
+- **Ninguém deixa a demo quebrada:** a falha injetada expira sozinha em 60 s, e a tela de
+  Resiliência mostra a contagem regressiva.
+
+### Roteiro de 30 segundos
+1. Abra o site e veja os 3 cards normais no painel.
+2. Na tela **Resiliência**, injete **erro** no serviço de saldo.
+3. Volte ao painel algumas vezes: o card de saldo entra em contingência e o disjuntor
+   abre (`OPEN`), enquanto cartão e investimentos seguem normais.
+4. Espere a contagem chegar a zero: a falha some e o circuito volta a `CLOSED`.
+
+### Rodar o Worker na sua máquina
+Com o backend de pé em `localhost:8083`:
+```bash
+cd frontend
+npm install
+npm run preview:worker   # build do Vite + wrangler dev em http://localhost:8787
+```
+Para publicar: `npx wrangler login` e depois `npm run deploy`, com a variável
+`BACKEND_URL` apontando para o endereço público da porta 8083 do codespace.
+
 ## 🔌 Endpoints do BFF
 
 | Método | Rota                                        | Descrição                                    |
 | ------ | ------------------------------------------- | -------------------------------------------- |
 | `GET`  | `/dashboard`                                | Dados agregados (saldo + cartão + investimentos) |
 | `GET`  | `/resiliencia/circuitos`                    | Estado de cada Circuit Breaker               |
-| `POST` | `/resiliencia/falha/{servico}/ativar`       | Injeta falha (`?modo=erro` ou `?modo=lentidao`) |
+| `POST` | `/resiliencia/falha/{servico}/ativar`       | Injeta falha (`?modo=erro` ou `?modo=lentidao`), que expira sozinha em 60 s |
 | `POST` | `/resiliencia/falha/{servico}/desativar`    | Remove a falha injetada                      |
-| `GET`  | `/resiliencia/falha/status`                 | Situação atual das falhas injetadas          |
+| `GET`  | `/resiliencia/falha/status`                 | Modo de cada serviço e `segundosRestantes` até a falha expirar |
 | `GET`  | `/actuator/health` · `/actuator/circuitbreakers` | Saúde e estado dos disjuntores (Actuator) |
 
 ## 📂 Estrutura do repositório
@@ -185,7 +231,8 @@ O app abre em `http://localhost:5173` e conversa com o BFF em `localhost:8083`.
 │   ├── servico-saldo/           # Serviço de domínio
 │   ├── servico-cartao/          # Serviço de domínio
 │   └── servico-investimentos/   # Serviço de domínio
-├── frontend/                    # SPA React + Vite
+├── .devcontainer/               # Codespace que sobe o compose sozinho
+├── frontend/                    # SPA React + Vite (+ worker/ e wrangler.jsonc da Cloudflare)
 ├── docker/Dockerfile            # Dockerfile multi-stage reutilizável
 ├── compose.yml                  # Orquestração dos 4 serviços backend
 ├── build.gradle · settings.gradle   # Build Gradle multi-módulo
