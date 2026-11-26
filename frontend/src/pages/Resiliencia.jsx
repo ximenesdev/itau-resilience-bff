@@ -1,5 +1,6 @@
 import { useState, useEffect, useRef } from 'react'
 import axios from 'axios'
+import { estadoDoBackend, AVISO_BACKEND, INTERVALO_BACKEND_FORA } from '../api/estadoBackend.js'
 
 // ============================================================================
 // PAINEL DE RESILIÊNCIA (Modo Demonstração / Fault Injection ao vivo)
@@ -9,6 +10,10 @@ import axios from 'axios'
 // botões que INJETAM FALHA em cada serviço — provocando os fallbacks ao vivo.
 // Todo o controle passa pelo BFF (porta 8083): o frontend nunca fala direto com
 // os microsserviços. Isso é o padrão BFF na prática.
+//
+// DEMO SOB DEMANDA: se o backend estiver desligado (ver api/estadoBackend.js),
+// o polling desacelera de 1,5s para 15s até ele voltar. Cada falha injetada
+// expira sozinha (60s por padrão), e o card mostra a contagem regressiva.
 
 const INTERVALO_POLL = 1500
 
@@ -39,6 +44,11 @@ export default function Resiliencia() {
   const [ocupado, setOcupado] = useState(false)
   const [eventos, setEventos] = useState([])
   const pollRef = useRef(null)
+  // 'online' | 'offline' | 'ligando'. O ref guarda o mesmo valor para o tick do
+  // setInterval ler sempre o atual (o state dentro do intervalo ficaria "velho").
+  const [backend, setBackend] = useState('online')
+  const backendRef = useRef('online')
+  const proximaTentativa = useRef(0)
   const prevStates = useRef({})
 
   const buscarCircuitos = async () => {
@@ -47,6 +57,8 @@ export default function Resiliencia() {
       const lista = res.data.circuitos || []
       setCircuitos(lista)
       setConectado(true)
+      backendRef.current = 'online'
+      setBackend('online')
 
       // Detecta TRANSIÇÕES de estado e registra no feed (estilo log de NOC).
       const hora = new Date().toLocaleTimeString('pt-BR', { hour12: false })
@@ -58,8 +70,16 @@ export default function Resiliencia() {
         prevStates.current[c.nome] = c.estado
       })
       if (novos.length) setEventos(ev => [...novos, ...ev].slice(0, 14))
-    } catch {
-      setConectado(false)
+    } catch (erro) {
+      const estado = estadoDoBackend(erro)
+      if (estado) {
+        // Backend fora: marca o estado e só tenta de novo daqui a 15 s.
+        backendRef.current = estado
+        proximaTentativa.current = Date.now() + INTERVALO_BACKEND_FORA
+        setBackend(estado)
+      } else {
+        setConectado(false)
+      }
     }
   }
 
@@ -71,7 +91,12 @@ export default function Resiliencia() {
   }
 
   useEffect(() => {
-    const tick = () => { buscarCircuitos(); buscarModos() }
+    const tick = () => {
+      // Com o backend fora, pula os ticks até chegar a hora da próxima tentativa.
+      if (backendRef.current !== 'online' && Date.now() < proximaTentativa.current) return
+      buscarCircuitos()
+      if (backendRef.current === 'online') buscarModos()
+    }
     // Adia a 1ª leitura para fora do corpo síncrono do efeito (regra do React).
     queueMicrotask(tick)
     pollRef.current = setInterval(tick, INTERVALO_POLL)
@@ -111,10 +136,15 @@ export default function Resiliencia() {
         </div>
       </div>
 
-      {conectado === false && (
+      {backend !== 'online' && (
+        <div className="painel-aviso" role="status">
+          <strong>{AVISO_BACKEND[backend].titulo}</strong> {AVISO_BACKEND[backend].texto}
+        </div>
+      )}
+      {backend === 'online' && conectado === false && (
         <div className="painel-aviso erro">Sem conexão com o BFF (porta 8083). Verifique se ele está rodando.</div>
       )}
-      {conectado === null && <div className="painel-aviso">Conectando ao BFF…</div>}
+      {backend === 'online' && conectado === null && <div className="painel-aviso">Conectando ao BFF…</div>}
 
       {/* Legenda + indicador "ao vivo" */}
       <div className="legenda-bar">
@@ -130,6 +160,9 @@ export default function Resiliencia() {
           const circuito = circuitos.find(c => c.nome === servico.id) || {}
           const info = infoDe(circuito.estado)
           const modoAtivo = modos[servico.id] || 'NORMAL'
+          // Contagem regressiva da falha (o BFF repassa o que cada serviço informa).
+          const restantes = modos.segundosRestantes?.[servico.id] ?? 0
+          const falhaComPrazo = (modoAtivo === 'ERRO' || modoAtivo === 'LENTIDAO') && restantes > 0
           const taxa = circuito.taxaFalha
           const taxaTexto = (taxa === undefined || taxa < 0) ? '—' : `${taxa.toFixed(0)}%`
 
@@ -182,6 +215,12 @@ export default function Resiliencia() {
                 <button className={`ctrl-btn ${modoAtivo === 'LENTIDAO' ? 'ativo lentidao' : ''}`} onClick={() => acionar(servico.id, 'lentidao')} disabled={ocupado}>Lentidão</button>
               </div>
 
+              {falhaComPrazo && (
+                <div className="falha-prazo" translate="no">
+                  Falha ativa · volta ao normal em {restantes} s
+                </div>
+              )}
+
               {modoAtivo === 'INDISPONIVEL' && (
                 <div className="painel-aviso erro pequeno">Processo deste serviço parece estar parado.</div>
               )}
@@ -213,7 +252,8 @@ export default function Resiliencia() {
         Roteiro: ative <strong>Erro 500</strong> em um serviço e clique algumas vezes em
         <strong> Atualizar</strong> no Painel. Após 5 falhas, o circuito <strong>abre</strong> e o
         motivo muda de <code>SERVICO_FORA</code> para <code>CIRCUITO_ABERTO</code>. Espere ~10s
-        para ver o estado <strong>HALF-OPEN</strong>.
+        para ver o estado <strong>HALF-OPEN</strong>. A falha volta ao normal sozinha em
+        <strong> 60 s</strong>, para ninguém deixar a demo quebrada para o próximo visitante.
       </div>
 
     </div>
