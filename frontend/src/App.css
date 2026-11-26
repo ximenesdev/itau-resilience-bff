@@ -460,6 +460,9 @@ h1, h2, h3, .display {
 }
 .error-title { color: var(--text); font-weight: 600; font-size: 15px; margin-bottom: 6px; font-family: 'Bricolage Grotesque', sans-serif; }
 .error-sub { font-size: 12.5px; margin-bottom: 1.5rem; color: var(--text-mut); }
+/* Backend desligado/ligando (demo sob demanda): mesmo layout do erro, mas em tom
+   neutro — não é uma falha, é o estado esperado quando ninguém ligou a demo. */
+.error-state.backend-fora .error-icon { background: var(--bg-inset); color: var(--text-mut); border-color: var(--hairline-bright); }
 
 .hint {
   margin-top: 1.5rem; padding: 14px 16px; background: var(--bg-elev); border: 1px solid var(--hairline);
@@ -546,6 +549,9 @@ h1, h2, h3, .display {
 .ctrl-btn.ativo.normal { background: var(--ok-glow); border-color: var(--ok); color: var(--ok); }
 .ctrl-btn.ativo.erro { background: var(--crit-glow); border-color: var(--crit); color: var(--crit); }
 .ctrl-btn.ativo.lentidao { background: var(--warn-glow); border-color: var(--warn); color: var(--warn); }
+
+/* Contagem regressiva da falha injetada (ela expira sozinha). */
+.falha-prazo { margin-top: 10px; font-family: 'JetBrains Mono', monospace; font-size: 11px; color: var(--text-mut); }
 
 .painel-dica { padding: 14px 16px; background: var(--bg-elev); border: 1px solid var(--hairline);
   border-radius: var(--radius); font-size: 12.5px; color: var(--text-mut); line-height: 1.7; }

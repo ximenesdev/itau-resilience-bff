@@ -2,6 +2,7 @@ import { useState, useEffect, useRef } from 'react'
 import axios from 'axios'
 import { brl } from '../data.js'
 import CountUp from '../components/CountUp.jsx'
+import { estadoDoBackend, AVISO_BACKEND, INTERVALO_BACKEND_FORA } from '../api/estadoBackend.js'
 
 // Metadados de cada serviço (rótulo do cliente + identidade técnica).
 const SERVICOS = [
@@ -29,6 +30,8 @@ export default function Dashboard() {
   const [circuitos, setCircuitos] = useState({}) // estado dos circuitos por nome
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState(false)
+  // 'online' | 'offline' | 'ligando' — ver api/estadoBackend.js (demo sob demanda)
+  const [backend, setBackend] = useState('online')
   const [eventos, setEventos] = useState([])    // log de transições para o feed
   const prevStates = useRef({})                  // estados anteriores (detectar transição)
 
@@ -42,6 +45,7 @@ export default function Dashboard() {
         axios.get('/resiliencia/circuitos'),
       ])
       setData(dash.data)
+      setBackend('online')
 
       // Indexa os circuitos por nome para acesso rápido.
       const porNome = {}
@@ -59,8 +63,11 @@ export default function Dashboard() {
         prevStates.current[s.id] = estado
       })
       if (novos.length) setEventos(ev => [...novos, ...ev].slice(0, 12))
-    } catch {
-      setError(true)
+    } catch (erro) {
+      // Backend desligado/ligando NÃO é erro: é o estado normal da demo sob demanda.
+      const estado = estadoDoBackend(erro)
+      if (estado) setBackend(estado)
+      else setError(true)
     } finally {
       setLoading(false)
     }
@@ -71,6 +78,14 @@ export default function Dashboard() {
     // React sobre setState síncrono em efeito (e re-render em cascata).
     queueMicrotask(buscar)
   }, [])
+
+  // Enquanto o backend estiver fora, tenta de novo sozinho a cada 15 s.
+  // Quando ele responder, o estado volta para 'online' e o efeito para de agendar.
+  useEffect(() => {
+    if (backend === 'online') return
+    const id = setTimeout(buscar, INTERVALO_BACKEND_FORA)
+    return () => clearTimeout(id)
+  }, [backend, loading])
 
   // Quantos serviços estão operacionais (estado CLOSED e status ok).
   const estados = SERVICOS.map(s => circuitos[s.id]?.estado || 'CLOSED')
@@ -125,7 +140,16 @@ export default function Dashboard() {
         </div>
       )}
 
-      {!error && (
+      {!error && backend !== 'online' && (
+        <div className="error-state backend-fora" role="status">
+          <div className="error-icon">{backend === 'ligando' ? '↻' : '⏻'}</div>
+          <p className="error-title">{AVISO_BACKEND[backend].titulo}</p>
+          <p className="error-sub">{AVISO_BACKEND[backend].texto}</p>
+          <button className="btn-refresh" onClick={buscar} disabled={loading} translate="no">Tentar agora</button>
+        </div>
+      )}
+
+      {!error && backend === 'online' && (
         <div className="ops-grid">
 
           {/* ===== TRILHO DE STATUS (esquerda) ===== */}
@@ -217,7 +241,7 @@ export default function Dashboard() {
         </div>
       )}
 
-      {data && (
+      {data && backend === 'online' && (
         <div className="hint">
           Quer ver a resiliência agir? Vá em <strong>Resiliência</strong>, injete uma falha
           em um serviço e volte aqui para <strong>Atualizar</strong>. O circuito reage em tempo real.
