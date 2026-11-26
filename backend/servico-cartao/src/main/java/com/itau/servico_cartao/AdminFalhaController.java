@@ -20,7 +20,9 @@ import java.util.Map;
 //   POST /admin/falha/ativar?modo=erro      -> passa a responder HTTP 500
 //   POST /admin/falha/ativar?modo=lentidao  -> passa a dormir além do timeout
 //   POST /admin/falha/desativar             -> volta ao normal
-//   GET  /admin/falha/status                -> diz o estado atual
+//   GET  /admin/falha/status                -> diz o estado atual e quanto falta para expirar
+//
+// Toda falha ativada expira sozinha depois de falha.duracao-segundos (ver ModoFalha).
 @RestController
 @CrossOrigin(origins = "*")
 public class AdminFalhaController {
@@ -59,7 +61,9 @@ public class AdminFalhaController {
     public Map<String, Object> status() {
         return Map.of(
             "servico", "cartao",
-            "modo", modoFalha.getModo().name()
+            "modo", modoFalha.getModo().name(),
+            // Quanto falta para a falha expirar sozinha (0 quando está NORMAL).
+            "segundos_restantes", modoFalha.getSegundosRestantes()
         );
     }
 }
