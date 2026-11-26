@@ -127,9 +127,16 @@ public class ResilienciaController {
     // ------------------------------------------------------------------------
     // STATUS agregado dos modos de falha dos 3 serviços (para o painel sincronizar)
     // ------------------------------------------------------------------------
+    // Formato da resposta:
+    //   { "saldo": "ERRO", "cartao": "NORMAL", "investimentos": "NORMAL",
+    //     "segundosRestantes": { "saldo": 42, "cartao": 0, "investimentos": 0 } }
+    // As 3 chaves de modo são as MESMAS de antes (contrato mantido); a chave
+    // "segundosRestantes" foi ACRESCENTADA para o painel mostrar a contagem
+    // regressiva da falha, que agora expira sozinha (ver ModoFalha nos serviços).
     @GetMapping("/resiliencia/falha/status")
     public Map<String, Object> statusFalhas() {
         Map<String, Object> resultado = new LinkedHashMap<>();
+        Map<String, Object> segundosRestantes = new LinkedHashMap<>();
         for (var entrada : enderecos.entrySet()) {
             try {
                 @SuppressWarnings("unchecked")
@@ -137,13 +144,26 @@ public class ResilienciaController {
                         entrada.getValue() + "/admin/falha/status", Map.class);
                 resultado.put(entrada.getKey(),
                         status != null ? status.get("modo") : "DESCONHECIDO");
+                segundosRestantes.put(entrada.getKey(), lerSegundos(status));
             } catch (Exception e) {
                 // Se o serviço estiver fora (processo parado), reportamos isso —
                 // não é um modo de falha "ativado", é o processo realmente morto.
                 resultado.put(entrada.getKey(), "INDISPONIVEL");
+                segundosRestantes.put(entrada.getKey(), 0L);
             }
         }
+        resultado.put("segundosRestantes", segundosRestantes);
         return resultado;
+    }
+
+    // O JSON chega como Map genérico: o número pode vir como Integer ou Long.
+    // Number cobre os dois. Se o serviço for de uma versão antiga e não mandar o
+    // campo, tratamos como 0 em vez de quebrar.
+    private long lerSegundos(Map<String, Object> status) {
+        if (status != null && status.get("segundos_restantes") instanceof Number n) {
+            return n.longValue();
+        }
+        return 0;
     }
 
     // ------------------------------------------------------------------------
