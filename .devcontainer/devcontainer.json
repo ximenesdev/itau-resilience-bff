@@ -1,0 +1,55 @@
+// =============================================================================
+// devcontainer.json — o "ambiente como código" do GitHub Codespaces
+// =============================================================================
+// Este arquivo diz ao Codespaces como montar a máquina onde o backend roda.
+// A ideia é a mesma do compose.yml: em vez de um passo a passo manual
+// ("instale o Docker, rode o build, suba os containers"), a receita fica
+// versionada junto com o código. Quem abrir um codespace neste repositório
+// recebe exatamente o mesmo ambiente.
+//
+// POR QUE CODESPACES PARA A DEMO NO AR?
+// É a opção gratuita e sem cartão que roda os 4 serviços JUNTOS numa rede
+// interna, com o mesmo compose.yml do notebook. E ele DESLIGA SOZINHO depois
+// de um tempo sem uso, então a cota grátis só é gasta quando eu abro a demo.
+// =============================================================================
+{
+  "name": "itau-resilience-bff (backend)",
+
+  // Imagem base enxuta (Ubuntu). Não precisamos de Java nem de Node aqui:
+  // o build do Java acontece DENTRO do Docker (multi-stage do docker/Dockerfile).
+  "image": "mcr.microsoft.com/devcontainers/base:ubuntu",
+
+  "features": {
+    // Docker DENTRO do codespace (docker-in-docker): é ele que roda o compose.
+    // Id da feature oficial do repositório devcontainers/features.
+    "ghcr.io/devcontainers/features/docker-in-docker:2": {}
+  },
+
+  // Máquina mínima: 2 núcleos. NÃO fixamos memória de propósito: se pedíssemos
+  // mais RAM, o Codespaces escolheria uma máquina maior, que gasta a cota grátis
+  // mais rápido (a cobrança é proporcional ao número de núcleos).
+  "hostRequirements": {
+    "cpus": 2
+  },
+
+  // CICLO DE VIDA:
+  // - postCreateCommand roda UMA VEZ, quando o codespace é criado: compila as
+  //   4 imagens (a parte demorada) e deixa tudo pronto no cache do Docker.
+  // - postStartCommand roda TODA VEZ que o codespace liga: só sobe os containers.
+  //   É isso que faz "ligar o codespace" ser o mesmo que "ligar a demo".
+  "postCreateCommand": "docker compose build",
+  "postStartCommand": "docker compose up -d",
+
+  // Só a porta do BFF é encaminhada. Os 3 serviços de domínio (8080, 8081, 8082)
+  // ficam só na rede interna do compose, como num banco de verdade: o mundo
+  // externo conversa apenas com o BFF.
+  // ATENÇÃO: a visibilidade "pública" da porta NÃO é definida aqui. Ela é ligada
+  // uma vez pela aba Ports do codespace (ou pelo comando gh, ver README).
+  "forwardPorts": [8083],
+  "portsAttributes": {
+    "8083": {
+      "label": "BFF (API da demo)",
+      "onAutoForward": "silent"
+    }
+  }
+}
