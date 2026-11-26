@@ -1,6 +1,5 @@
 package com.itau.bff;
 
-import org.springframework.web.bind.annotation.CrossOrigin;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RestController;
 
@@ -9,9 +8,11 @@ import java.util.Map;
 import java.util.concurrent.CompletableFuture;
 
 @RestController
-// @CrossOrigin permite que o browser chame este endpoint de outra origem (ex: localhost:5173).
-// Sem isso, o browser bloquearia a resposta por política CORS.
-@CrossOrigin(origins = "*")
+// SEM @CrossOrigin de propósito. O navegador nunca chama o BFF de OUTRA origem:
+// - em dev, o proxy do Vite (vite.config.js) repassa as chamadas;
+// - no ar, o Worker da Cloudflare (frontend/worker/index.js) repassa as chamadas.
+// Nos dois casos, para o navegador, frontend e API têm a mesma origem. Liberar
+// CORS para "*" só abriria a API para qualquer site chamar do navegador alheio.
 public class BffController {
 
     private final ServicoBackend servicoBackend;

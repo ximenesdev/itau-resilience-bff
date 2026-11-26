@@ -4,7 +4,6 @@ import io.github.resilience4j.circuitbreaker.CircuitBreaker;
 import io.github.resilience4j.circuitbreaker.CircuitBreakerRegistry;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
-import org.springframework.web.bind.annotation.CrossOrigin;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -41,7 +40,8 @@ import java.util.Map;
 // faria o painel parecer "quebrado" justo na hora da demonstração. Por isso
 // expomos aqui uma visão própria, limpa e estável, lendo o registry direto.
 @RestController
-@CrossOrigin(origins = "*")
+// Sem @CrossOrigin: o frontend chega aqui pela mesma origem (proxy do Vite em dev,
+// Worker da Cloudflare no ar). Ver o comentário no BffController.
 public class ResilienciaController {
 
     private final CircuitBreakerRegistry registry;
