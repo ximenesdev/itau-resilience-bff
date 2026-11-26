@@ -49,3 +49,9 @@ jobs:
 
       - name: Build
         run: npm run build
+
+      # Valida o Worker da Cloudflare (config + script + arquivos do build) SEM
+      # publicar nada: --dry-run monta o pacote e para antes do upload, por isso
+      # não precisa de login nem de token da Cloudflare no CI.
+      - name: Validar Worker (sem publicar)
+        run: npx wrangler deploy --dry-run
