@@ -26,7 +26,13 @@
   "features": {
     // Docker DENTRO do codespace (docker-in-docker): é ele que roda o compose.
     // Id da feature oficial do repositório devcontainers/features.
-    "ghcr.io/devcontainers/features/docker-in-docker:2": {}
+    "ghcr.io/devcontainers/features/docker-in-docker:2": {},
+
+    // Servidor SSH dentro do codespace. A imagem base não traz um, e sem ele os
+    // comandos "gh codespace ssh", "gh codespace cp" e "gh codespace logs" não
+    // funcionam (o navegador e o VS Code conectam por outro caminho e não precisam).
+    // Não abre porta pública: o acesso passa pelo túnel autenticado do GitHub.
+    "ghcr.io/devcontainers/features/sshd:1": {}
   },
 
   // Máquina mínima: 2 núcleos. NÃO fixamos memória de propósito: se pedíssemos
