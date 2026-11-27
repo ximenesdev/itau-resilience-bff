@@ -17,7 +17,11 @@
 
   // Imagem base enxuta (Ubuntu). Não precisamos de Java nem de Node aqui:
   // o build do Java acontece DENTRO do Docker (multi-stage do docker/Dockerfile).
-  "image": "mcr.microsoft.com/devcontainers/base:ubuntu",
+  // VERSÃO FIXA (24.04) de propósito: a tag solta "ubuntu" passou a apontar para
+  // o Ubuntu 26.04, onde a feature docker-in-docker não instala (faltam os pacotes
+  // do Moby) e o codespace sobe em modo de recuperação, sem Docker. Fixar a versão
+  // deixa o ambiente reproduzível: ele só muda quando NÓS decidirmos atualizar.
+  "image": "mcr.microsoft.com/devcontainers/base:ubuntu-24.04",
 
   "features": {
     // Docker DENTRO do codespace (docker-in-docker): é ele que roda o compose.
